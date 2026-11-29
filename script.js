@@ -1,78 +1,104 @@
-const $ = (s, c = document) => c.querySelector(s), $$ = (s, c = document) => [...c.querySelectorAll(s)];
+const themeButton = document.querySelector(".theme");
+const themeKey = "portfolio-theme";
+let preferredTheme;
 
-// Loader
-window.addEventListener('load', () => setTimeout(() => $('#loader').classList.add('done'), 700));
-$('#year').textContent = new Date().getFullYear();
+try {
+  preferredTheme = localStorage.getItem(themeKey);
+} catch {
+  // Theme selection still works in the current page.
+}
 
-// Typing effect
-const words = ['Backend Developer', 'Python & Java Programmer', 'ML & RAG Enthusiast', 'Problem Solver'];
-let w = 0, ch = 0, del = false;
-(function type() {
-  const word = words[w], el = $('#typing');
-  el.textContent = word.slice(0, del ? --ch : ++ch);
-  let delay = del ? 45 : 95;
-  if (!del && ch === word.length) { del = true; delay = 1400; }
-  else if (del && ch === 0) { del = false; w = (w + 1) % words.length; delay = 350; }
-  setTimeout(type, delay);
-})();
+function applyTheme() {
+  const isDark = preferredTheme !== "light";
+  document.documentElement.dataset.theme = isDark ? "dark" : "light";
+  themeButton.setAttribute("aria-pressed", String(isDark));
+}
 
-// Scroll: progress bar, header, active nav link
-const links = $$('nav a'), sections = links.map(a => $(a.getAttribute('href')));
-addEventListener('scroll', () => {
-  const h = document.documentElement;
-  $('#progress').style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight)) * 100 + '%';
-  $('#header').classList.toggle('scrolled', scrollY > 40);
-  const y = scrollY + innerHeight / 3;
-  sections.forEach((s, i) => links[i].classList.toggle('active', s.offsetTop <= y && s.offsetTop + s.offsetHeight > y));
-}, { passive: true });
+applyTheme();
+themeButton.hidden = false;
+themeButton.addEventListener("click", () => {
+  preferredTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  applyTheme();
 
-// Mobile menu
-$('#burger').onclick = () => $('#nav').classList.toggle('open');
-links.forEach(a => a.onclick = () => $('#nav').classList.remove('open'));
-
-// Reveal on scroll + counters + skill bars
-const count = el => {
-  const to = +el.dataset.to, dec = +(el.dataset.dec || 0), t0 = performance.now();
-  const step = t => {
-    const p = Math.min((t - t0) / 1800, 1), v = to * (1 - Math.pow(1 - p, 4));
-    el.textContent = el.dataset.plain ? Math.round(v) : v.toFixed(dec);
-    if (p < 1) requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-};
-const io = new IntersectionObserver(es => es.forEach(e => {
-  if (!e.isIntersecting) return;
-  const t = e.target; t.classList.add('in');
-  $$('.count', t).forEach(count);
-  $$('.bar', t).forEach(b => $('i', b).style.width = b.dataset.w + '%');
-  io.unobserve(t);
-}), { threshold: .15 });
-$$('.reveal').forEach(el => io.observe(el));
-// bars inside a revealed card need the card itself observed (handled above via querySelectorAll)
-
-// Cursor glow + spotlight cards
-const glow = $('#glow');
-addEventListener('mousemove', e => { glow.style.left = e.clientX + 'px'; glow.style.top = e.clientY + 'px'; });
-$$('.spot').forEach(c => c.addEventListener('mousemove', e => {
-  const r = c.getBoundingClientRect();
-  c.style.setProperty('--x', e.clientX - r.left + 'px'); c.style.setProperty('--y', e.clientY - r.top + 'px');
-}));
-
-// Magnetic buttons
-$$('.magnetic').forEach(b => {
-  b.addEventListener('mousemove', e => {
-    const r = b.getBoundingClientRect();
-    b.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * .25}px,${(e.clientY - r.top - r.height / 2) * .35}px)`;
-  });
-  b.addEventListener('mouseleave', () => b.style.transform = '');
+  try {
+    localStorage.setItem(themeKey, preferredTheme);
+  } catch {
+    // Keep the selected theme for the current page.
+  }
 });
 
-// 3D tilt on hero photo
-const tilt = $('#tilt');
-if (matchMedia('(hover:hover)').matches) {
-  tilt.addEventListener('mousemove', e => {
-    const r = tilt.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
-    tilt.style.transform = `perspective(800px) rotateY(${x * 14}deg) rotateX(${-y * 14}deg)`;
-  });
-  tilt.addEventListener('mouseleave', () => tilt.style.transform = '');
+const filters = document.querySelector(".filters");
+const filterButtons = filters.querySelectorAll("button");
+const projects = document.querySelectorAll(".project");
+const filterStatus = document.querySelector("#filter-status");
+
+function showAllProjects() {
+  for (const project of projects) project.hidden = false;
+  for (const button of filterButtons) {
+    button.setAttribute("aria-pressed", String(button.dataset.filter === "all"));
+  }
+  filterStatus.textContent = `${projects.length} projects shown.`;
 }
+
+function openLinkedProject(event) {
+  showAllProjects();
+  const details = document.getElementById(event.currentTarget.hash.slice(1))?.querySelector("details");
+  if (details) details.open = true;
+}
+
+document.querySelector("#world-project").addEventListener("click", openLinkedProject);
+document.querySelector("#featured-project").addEventListener("click", openLinkedProject);
+
+filters.hidden = false;
+filters.addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-filter]");
+  if (!button) return;
+
+  const category = button.dataset.filter;
+  let visibleCount = 0;
+  for (const project of projects) {
+    const visible = category === "all" || project.dataset.categories.split(" ").includes(category);
+    project.hidden = !visible;
+    visibleCount += Number(visible);
+  }
+
+  for (const filterButton of filterButtons) {
+    filterButton.setAttribute("aria-pressed", String(filterButton === button));
+  }
+
+  filterStatus.textContent = visibleCount === 1 ? "1 project shown." : `${visibleCount} projects shown.`;
+});
+
+const header = document.querySelector(".header");
+const navStops = [...header.querySelectorAll("nav a")].map(link => ({
+  link,
+  section: document.getElementById(link.hash.slice(1))
+}));
+let navFrame = 0;
+
+function updateNavigation() {
+  navFrame = 0;
+  const range = document.documentElement.scrollHeight - innerHeight;
+  const atEnd = range > 0 && range - scrollY < 4;
+  const threshold = header.offsetHeight + Math.min(innerHeight * .23, 140);
+  let current;
+  for (const stop of navStops) {
+    if (stop.section.getBoundingClientRect().top <= threshold || atEnd) current = stop;
+  }
+
+  for (const stop of navStops) {
+    if (stop === current) stop.link.setAttribute("aria-current", "location");
+    else stop.link.removeAttribute("aria-current");
+  }
+
+  header.style.setProperty("--progress", range > 0 ? Math.min(1, Math.max(0, scrollY / range)) : 0);
+}
+
+function scheduleNavigation() {
+  if (!navFrame) navFrame = requestAnimationFrame(updateNavigation);
+}
+
+window.addEventListener("scroll", scheduleNavigation, { passive: true });
+window.addEventListener("resize", scheduleNavigation);
+if ("ResizeObserver" in window) new ResizeObserver(scheduleNavigation).observe(document.body);
+updateNavigation();
